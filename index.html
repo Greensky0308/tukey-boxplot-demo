@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>箱式图法（Tukey 法）与离群值判定动态演示</title>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --border: #E2E8F0;
+      --grid: #E5E7EB;
+      --text: #222222;
+      --muted: #666666;
+      --blue: #0072B2;
+      --green: #009E73;
+      --orange: #D55E00;
+      --magenta: #B03060;
+      --radius: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+    }
+
+    /* 顶部标题栏 */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid var(--text);
+      margin-bottom: 16px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    header .subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .scene-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .tab-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #FFFFFF;
+    }
+
+    /* 控制栏 */
+    .controls-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 20px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .control-label {
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .toggle-label.highlight-log {
+      border-color: var(--orange);
+      background: rgba(213, 94, 0, 0.06);
+      color: var(--orange);
+      font-weight: 600;
+    }
+
+    .toggle-label input {
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      border-right: 1px solid var(--border);
+    }
+
+    .segmented button:last-child {
+      border-right: none;
+    }
+
+    .segmented button.active {
+      background: var(--blue);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background: #005d91;
+      color: #FFFFFF;
+    }
+
+    .btn-danger {
+      border-color: var(--magenta);
+      color: var(--magenta);
+    }
+
+    .btn-danger:hover {
+      background: var(--magenta);
+      color: #FFFFFF;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .inline-input {
+      width: 78px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* 教学警示条 */
+    .callout {
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .callout.visible {
+      display: flex;
+    }
+
+    .callout-warn {
+      background: rgba(213, 94, 0, 0.08);
+      border: 1px solid rgba(213, 94, 0, 0.35);
+      color: #9A4100;
+    }
+
+    .callout-info {
+      background: rgba(0, 114, 178, 0.06);
+      border: 1px solid rgba(0, 114, 178, 0.25);
+      color: #004E7C;
+    }
+
+    /* 主画布区域 */
+    .canvas-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px 12px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+      touch-action: none;
+    }
+
+    #mainSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .data-point-group {
+      cursor: ew-resize;
+    }
+
+    .data-point-group:hover .point-hit-ring {
+      opacity: 0.22;
+    }
+
+    /* 分步播放栏 */
+    .stepper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stepper-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step-pills {
+      display: inline-flex;
+      gap: 4px;
+      margin-left: 6px;
+    }
+
+    .step-pill {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .step-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #FFFFFF;
+    }
+
+    .step-pill.done {
+      background: rgba(0, 114, 178, 0.12);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .step-caption {
+      font-size: 13.5px;
+      color: var(--text);
+      font-weight: 500;
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .step-caption strong {
+      color: var(--blue);
+    }
+
+    /* 下方两栏信息区 */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 1024px) {
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .info-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .info-card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .info-card h2 span.hint {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .stat-box .k {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .stat-box .v {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .stat-box .v.blue { color: var(--blue); }
+    .stat-box .v.orange { color: var(--orange); }
+    .stat-box .v.magenta { color: var(--magenta); }
+    .stat-box .v.green { color: var(--green); }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    table.data-table th,
+    table.data-table td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.data-table th {
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-normal { background: rgba(0, 158, 115, 0.12); color: #006B4E; }
+    .badge-mild { background: rgba(213, 94, 0, 0.12); color: #A04400; }
+    .badge-extreme { background: rgba(176, 48, 96, 0.12); color: #8A224A; }
+    .badge-kept { background: rgba(0, 114, 178, 0.12); color: #005587; }
+
+    .footnote {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* 离群点处置框 */
+    .outlier-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .outlier-chip {
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.12s ease;
+    }
+
+    .outlier-chip.mild { border-color: var(--orange); color: var(--orange); }
+    .outlier-chip.extreme { border-color: var(--magenta); color: var(--magenta); }
+    .outlier-chip.selected {
+      background: var(--text);
+      border-color: var(--text);
+      color: #FFFFFF;
+    }
+
+    .decision-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .decision-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .decision-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .decision-reason {
+      width: 100%;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12.5px;
+      margin-top: 6px;
+    }
+
+    .log-wrap {
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    /* 悬浮 Tooltip */
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(34, 34, 34, 0.94);
+      color: #FFFFFF;
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      z-index: 9999;
+      display: none;
+      max-width: 280px;
+    }
+
+    /* 自定义数据抽屉 */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.25);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+
+    .drawer-backdrop.open {
+      display: flex;
+    }
+
+    .drawer {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 560px;
+      width: 100%;
+      padding: 20px;
+    }
+
+    .drawer h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+
+    .drawer textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      margin: 8px 0 12px;
+      resize: vertical;
+    }
+
+    .drawer-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 顶部标题与预设场景 -->
+    <header>
+      <div>
+        <h1>箱式图法（Tukey 法）动态演示</h1>
+        <p class="subtitle">拖动任意数据点、切换分步动画或对比不同准则，直观理解围栏、须与离群值</p>
+      </div>
+      <div class="scene-tabs" id="sceneTabs">
+        <button class="tab-btn active" data-scene="classroom">课堂示例（Q1=60, Q3=80）</button>
+        <button class="tab-btn" data-scene="skewed">偏态指标（ALT 模拟）</button>
+        <button class="tab-btn" data-scene="sbp">社区收缩压（含录入错 280）</button>
+      </div>
+    </header>
+
+    <!-- 控制面板 -->
+    <div class="controls-panel">
+      <div class="controls-row">
+        <div class="control-group">
+          <span class="control-label">辅助图层：</span>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggleFences" checked />
+            显示“隐形围栏”
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggleSigma" />
+            叠加拉依达准则（3σ 法）
+          </label>
+          <label class="toggle-label" id="logToggleWrap">
+            <input type="checkbox" id="toggleLog" />
+            log₁₀(x) 对数变换
+          </label>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">须的定义：</span>
+          <div class="segmented" id="whiskerModeSeg">
+            <button data-mode="tukey" class="active">Tukey 围栏（1.5×IQR）</button>
+            <button data-mode="minmax">Min–Max 全距须</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">标记风格：</span>
+          <div class="segmented" id="styleModeSeg">
+            <button data-style="spss" class="active">SPSS 风格</button>
+            <button data-style="r">R / ggplot2 风格</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="control-group">
+          <span class="control-label">快捷操作：</span>
+          <button class="btn" id="btnResetScene">重置当前场景</button>
+          <button class="btn" id="btnOpenCustom">自定义数据输入</button>
+          <span class="control-label" style="margin-left:6px;">添加数值：</span>
+          <input type="number" id="addValueInput" class="inline-input" placeholder="如 260" step="any" />
+          <button class="btn btn-primary" id="btnAddValue">+ 加入画布</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 动态教学提示条 -->
+    <div id="sceneCallout" class="callout callout-info"></div>
+    <div id="minmaxCallout" class="callout callout-warn">
+      <strong>教学警示：</strong>当前须已设为 Min–Max 全距须，直接拉长到最小值与最大值——<strong>图上永远没有“外面的点”，但这并非没有离群值！</strong>阅读论文图表时请务必核对图注中的须定义。
+    </div>
+    <div id="logErrorCallout" class="callout callout-warn">
+      <strong>提示：</strong>数据中存在 ≤ 0 的数值，无法直接进行 log₁₀(x) 对数变换，已自动切回原始尺度。
+    </div>
+
+    <!-- 主 SVG 画布卡片 -->
+    <div class="canvas-card">
+      <div class="legend-bar">
+        <div class="legend-items">
+          <span class="legend-item"><span class="dot" style="background: var(--green);"></span>正常值（内围栏内）</span>
+          <span class="legend-item"><span class="dot" style="background: var(--orange);"></span>温和离群（1.5×IQR ~ 3×IQR）</span>
+          <span class="legend-item"><span class="dot" style="background: var(--magenta);"></span>极端离群（超出 3×IQR）</span>
+          <span class="legend-item"><span class="dot" style="background: #FFFFFF; border: 2px solid var(--blue);"></span>拖动任意圆点可实时重算</span>
+        </div>
+        <div id="canvasMeta" style="font-weight: 600; color: var(--text);"></div>
+      </div>
+
+      <div class="svg-wrap" id="svgWrap">
+        <svg id="mainSvg" viewBox="0 0 1160 440" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <!-- 5 步动态播放栏 -->
+      <div class="stepper-bar">
+        <div class="stepper-buttons">
+          <button class="btn btn-sm" id="btnPrevStep">上一步</button>
+          <button class="btn btn-sm btn-primary" id="btnPlayPause">自动播放</button>
+          <button class="btn btn-sm" id="btnNextStep">下一步</button>
+          <button class="btn btn-sm" id="btnShowAll">显示全部</button>
+          <div class="step-pills" id="stepPills">
+            <button class="step-pill" data-step="1">1</button>
+            <button class="step-pill" data-step="2">2</button>
+            <button class="step-pill" data-step="3">3</button>
+            <button class="step-pill" data-step="4">4</button>
+            <button class="step-pill active" data-step="5">5</button>
+          </div>
+        </div>
+        <div class="step-caption" id="stepCaption"></div>
+      </div>
+    </div>
+
+    <!-- 下方两栏：统计汇总 + 离群值处置与清理日志 -->
+    <div class="bottom-grid">
+      <!-- 左栏：实时统计与边界汇总 -->
+      <section class="info-card">
+        <h2>
+          实时统计与边界汇总
+          <span class="hint">四分位数算法：R Type 7 线性插值</span>
+        </h2>
+
+        <div class="stats-grid" id="statsCards"></div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 34%;">统计指标 / 判定边界</th>
+              <th style="width: 36%;">当前数值</th>
+              <th style="width: 30%;">计算说明 / 含义</th>
+            </tr>
+          </thead>
+          <tbody id="statsTableBody"></tbody>
+        </table>
+
+        <p class="footnote" id="statsFootnote">
+          说明：四分位数按 <code>pos = (n−1)·p</code> 线性插值计算；在默认“课堂示例（n=21）”中，R Type 7、Excel QUARTILE.EXC 与 Tukey Hinges 所得 Q1=60、Q2=71、Q3=80、IQR=20 完全一致。
+        </p>
+      </section>
+
+      <!-- 右栏：离群值处置与清理日志 -->
+      <section class="info-card">
+        <h2>
+          离群值处置与清理日志（Audit Trail）
+          <button class="btn btn-sm btn-danger" id="btnClearLogReset">清空日志并重置数据</button>
+        </h2>
+
+        <div style="font-size: 12.5px; color: var(--muted); margin-bottom: 6px;">
+          点击画布中的任意离群点（或下方标签）模拟课堂核查决策：
+        </div>
+
+        <div class="outlier-chips" id="outlierChips"></div>
+
+        <div class="decision-box" id="decisionBox">
+          <div class="decision-title" id="decisionTitle">当前暂无选中离群点</div>
+          <div id="decisionBody" style="font-size: 12.5px; color: var(--muted);">
+            请点击一个标出的离群点，体验医学数据质控中“修正 / 保留 / 剔除并记录理由”的标准流程。
+          </div>
+        </div>
+
+        <div style="font-size: 12.5px; font-weight: 600; margin-bottom: 6px; color: var(--text);">
+          数据清理日志（共 <span id="logCount">0</span> 条）
+        </div>
+        <div class="log-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>编号</th>
+                <th>原值</th>
+                <th>处理方式</th>
+                <th>说明 / 理由</th>
+                <th>时间</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody">
+              <tr><td colspan="5" style="color: var(--muted); text-align: center; padding: 14px;">暂无处置记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 悬浮提示气泡 -->
+  <div class="tooltip" id="tooltip"></div>
+
+  <!-- 自定义数据弹窗 -->
+  <div class="drawer-backdrop" id="customDrawer">
+    <div class="drawer">
+      <h3>自定义数据输入</h3>
+      <p style="margin: 0; font-size: 13px; color: var(--muted);">
+        请输入或粘贴用逗号、空格、分号或换行分隔的数值（至少 4 个有效数字）：
+      </p>
+      <textarea id="customTextarea" placeholder="例如：36, 46, 52, 56, 60, 60, 63, 65, 68, 71, 74, 78, 80, 80, 86, 102, 130, 150"></textarea>
+      <div id="customError" style="color: var(--magenta); font-size: 12.5px; margin-bottom: 8px; display: none;"></div>
+      <div class="drawer-footer">
+        <button class="btn" id="btnCancelCustom">取消</button>
+        <button class="btn btn-primary" id="btnApplyCustom">应用数据</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. 预设教学数据集
+      // ============================================================
+      const SCENES = {
+        classroom: {
+          id: 'classroom',
+          name: '课堂示例（Q1=60, Q3=80）',
+          unit: '',
+          note: '默认课堂示例（n=21）：Q1=60、Q2=71、Q3=80、IQR=20。内围栏为 [30, 110]，外围栏为 [0, 140]。重点观察：<strong>上须停在围栏内的真实最大值 102（而非 110）</strong>，130 为温和离群值，150 为极端离群值。',
+          values: [36, 46, 52, 56, 60, 60, 63, 65, 68, 69, 71, 72, 74, 76, 78, 80, 80, 86, 102, 130, 150],
+          suggestedFix: { 150: 75, 130: 78 }
+        },
+        skewed: {
+          id: 'skewed',
+          name: '偏态指标（ALT 模拟）',
+          unit: 'U/L',
+          note: '典型右偏医学指标模拟（ALT，n=24）：原始尺度下右尾拖出一串“离群警报”，这是分布偏态造成的。请点击上方高亮的 <strong>log₁₀(x) 对数变换</strong> 开关，观察数据变对称后“假报警”消失的效果。',
+          values: [12, 14, 15, 17, 18, 19, 20, 22, 23, 25, 26, 28, 31, 34, 38, 42, 46, 52, 61, 74, 88, 108, 135, 172],
+          suggestedFix: {}
+        },
+        sbp: {
+          id: 'sbp',
+          name: '社区收缩压（含录入错 280）',
+          unit: 'mmHg',
+          note: '社区收缩压示例（n=22）：<strong>280 mmHg 高度疑似录入错误或高血压危象，需回查原始病历</strong>。尝试将其在右侧修正为 128 mmHg，或开启 <strong>3σ 法</strong> 对比极值对均值与标准差的拉动。',
+          values: [104, 110, 112, 116, 118, 120, 122, 124, 125, 126, 128, 130, 132, 134, 136, 138, 142, 146, 150, 156, 168, 280],
+          suggestedFix: { 280: 128 }
+        }
+      };
+
+      const STEP_TEXTS = {
+        1: '<strong>步骤 1 / 5：</strong>将所有原始数据从小到大排序并平铺在数轴下方，先看整体分布与孤立点。',
+        2: '<strong>步骤 2 / 5：</strong>找到下四分位数 Q₁、中位数 Q₂ 和上四分位数 Q₃，画出箱体并标出四分位间距 IQR = Q₃ − Q₁。',
+        3: '<strong>步骤 3 / 5：</strong>以箱体两端为起点，向外展开“隐形”内围栏（±1.5×IQR）与外围栏（±3×IQR），划分判定区带。',
+        4: '<strong>步骤 4 / 5：</strong>拉出上下“须”，停靠在<strong>内围栏以内的最远真实观测值</strong>上（须末端不等于围栏公式值！）。',
+        5: '<strong>步骤 5 / 5：</strong>标出须外的温和离群值与极端离群值。注意：离群值 ≠ 错误值，需结合原始记录核查处置。'
+      };
+
+      // ============================================================
+      // 2. 应用状态
+      // ============================================================
+      const state = {
+        sceneId: 'classroom',
+        points: [], // { id, value, kept: boolean, removed: boolean }
+        nextId: 1,
+        unit: '',
+        showFences: true,
+        showSigma: false,
+        useLog: false,
+        whiskerMode: 'tukey', // 'tukey' | 'minmax'
+        styleMode: 'spss',    // 'spss' | 'r'
+        step: 5,
+        isPlaying: false,
+        playTimer: null,
+        selectedPointId: null,
+        draggingId: null,
+        logs: [],
+        scaleDomain: [0, 170]
+      };
+
+      // DOM 引用
+      const svg = document.getElementById('mainSvg');
+      const tooltip = document.getElementById('tooltip');
+      const sceneCallout = document.getElementById('sceneCallout');
+      const minmaxCallout = document.getElementById('minmaxCallout');
+      const logErrorCallout = document.getElementById('logErrorCallout');
+      const logToggleWrap = document.getElementById('logToggleWrap');
+      const toggleLog = document.getElementById('toggleLog');
+      const toggleFences = document.getElementById('toggleFences');
+      const toggleSigma = document.getElementById('toggleSigma');
+      const canvasMeta = document.getElementById('canvasMeta');
+      const stepCaption = document.getElementById('stepCaption');
+
+      // SVG 绘图布局常量
+      const VIEW_W = 1160;
+      const VIEW_H = 440;
+      const MARGIN = { left: 74, right: 64, top: 44, bottom: 52 };
+      const PLOT_W = VIEW_W - MARGIN.left - MARGIN.right;
+      const BOX_CY = 172;
+      const BOX_H = 66;
+      const AXIS_Y = 278;
+      const STRIP_BASE_Y = 332;
+
+      // ============================================================
+      // 3. 统计计算函数（精确 R Type 7 线性插值）
+      // ============================================================
+      function quantileType7(sorted, p) {
+        const n = sorted.length;
+        if (n === 0) return NaN;
+        if (n === 1) return sorted[0];
+        const pos = (n - 1) * p;
+        const lower = Math.floor(pos);
+        const upper = Math.ceil(pos);
+        const weight = pos - lower;
+        return sorted[lower] + (sorted[upper] - sorted[lower]) * weight;
+      }
+
+      function transformVal(v) {
+        return state.useLog ? Math.log10(v) : v;
+      }
+
+      function inverseTransformVal(tv) {
+        return state.useLog ? Math.pow(10, tv) : tv;
+      }
+
+      function formatNum(v, decimals) {
+        if (!isFinite(v)) return '—';
+        if (decimals !== undefined) return Number(v.toFixed(decimals)).toString();
+        if (Math.abs(v) >= 100) return Number(v.toFixed(1)).toString();
+        if (Math.abs(v - Math.round(v)) < 1e-9) return Math.round(v).toString();
+        return Number(v.toFixed(2)).toString();
+      }
+
+      function formatDisp(tv) {
+        return state.useLog ? formatNum(tv, 2) : formatNum(tv);
+      }
+
+      function computeStats() {
+        const active = state.points.filter(p => !p.removed);
+        const n = active.length;
+        if (n === 0) return null;
+
+        const items = active.map(p => ({
+          ...p,
+          tVal: transformVal(p.value)
+        })).sort((a, b) => a.tVal - b.tVal);
+
+        const sortedT = items.map(d => d.tVal);
+        const q1 = quantileType7(sortedT, 0.25);
+        const q2 = quantileType7(sortedT, 0.5);
+        const q3 = quantileType7(sortedT, 0.75);
+        const iqr = q3 - q1;
+
+        const innerLow = q1 - 1.5 * iqr;
+        const innerHigh = q3 + 1.5 * iqr;
+        const outerLow = q1 - 3 * iqr;
+        const outerHigh = q3 + 3 * iqr;
+
+        const minVal = sortedT[0];
+        const maxVal = sortedT[n - 1];
+
+        let whiskerLow, whiskerHigh;
+        if (state.whiskerMode === 'minmax') {
+          whiskerLow = minVal;
+          whiskerHigh = maxVal;
+        } else {
+          const inLow = sortedT.filter(v => v >= innerLow - 1e-12);
+          const inHigh = sortedT.filter(v => v <= innerHigh + 1e-12);
+          whiskerLow = inLow.length > 0 ? inLow[0] : q1;
+          whiskerHigh = inHigh.length > 0 ? inHigh[inHigh.length - 1] : q3;
+        }
+
+        // 均值与样本标准差（n-1）
+        const mean = sortedT.reduce((acc, v) => acc + v, 0) / n;
+        const variance = n > 1
+          ? sortedT.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / (n - 1)
+          : 0;
+        const sd = Math.sqrt(variance);
+        const sigmaLow = mean - 3 * sd;
+        const sigmaHigh = mean + 3 * sd;
+
+        const mildOutliers = [];
+        const extremeOutliers = [];
+        const sigmaOutliers = [];
+
+        items.forEach(d => {
+          const v = d.tVal;
+          if (Math.abs(v - mean) > 3 * sd + 1e-12) {
+            sigmaOutliers.push(d);
+          }
+          if (state.whiskerMode === 'minmax') {
+            d.status = 'normal';
+            d.tukeyStatus = (v < outerLow - 1e-12 || v > outerHigh + 1e-12)
+              ? 'extreme'
+              : (v < innerLow - 1e-12 || v > innerHigh + 1e-12) ? 'mild' : 'normal';
+          } else if (v < outerLow - 1e-12 || v > outerHigh + 1e-12) {
+            d.status = 'extreme';
+            d.tukeyStatus = 'extreme';
+            extremeOutliers.push(d);
+          } else if (v < innerLow - 1e-12 || v > innerHigh + 1e-12) {
+            d.status = 'mild';
+            d.tukeyStatus = 'mild';
+            mildOutliers.push(d);
+          } else {
+            d.status = 'normal';
+            d.tukeyStatus = 'normal';
+          }
+        });
+
+        return {
+          n, items, sortedT,
+          q1, q2, q3, iqr,
+          innerLow, innerHigh, outerLow, outerHigh,
+          minVal, maxVal, whiskerLow, whiskerHigh,
+          mean, sd, sigmaLow, sigmaHigh,
+          mildOutliers, extremeOutliers, sigmaOutliers
+        };
+      }
+
+      function computeDomain(stats) {
+        if (!stats) return [0, 100];
+        if (state.useLog) {
+          const minT = Math.min(stats.minVal, state.showFences ? stats.innerLow : stats.minVal);
+          const maxT = Math.max(stats.maxVal, state.showFences ? stats.innerHigh : stats.maxVal);
+          const pad = Math.max(0.15, (maxT - minT) * 0.12);
+          return [Math.floor((minT - pad) * 10) / 10, Math.ceil((maxT + pad) * 10) / 10];
+        }
+        // 默认课堂示例固定美观范围，除非拖动点超出
+        if (state.sceneId === 'classroom' && stats.maxVal <= 165 && stats.minVal >= 0 && !state.showSigma) {
+          return [0, 170];
+        }
+        let dMin = Math.min(stats.minVal, state.showFences ? stats.innerLow : stats.minVal);
+        let dMax = Math.max(stats.maxVal, state.showFences ? stats.innerHigh : stats.maxVal);
+        if (state.showSigma) {
+          dMin = Math.min(dMin, stats.sigmaLow);
+          dMax = Math.max(dMax, stats.sigmaHigh);
+        }
+        const span = Math.max(10, dMax - dMin);
+        const pad = span * 0.08;
+        dMin = dMin - pad;
+        dMax = dMax + pad;
+        if (stats.minVal >= 0 && dMin > -10 && dMin < 0) dMin = 0;
+        const step = span > 200 ? 20 : span > 80 ? 10 : 5;
+        return [Math.floor(dMin / step) * step, Math.ceil(dMax / step) * step];
+      }
+
+      function xScale(v, domain) {
+        const [d0, d1] = domain;
+        if (d1 === d0) return MARGIN.left + PLOT_W / 2;
+        return MARGIN.left + ((v - d0) / (d1 - d0)) * PLOT_W;
+      }
+
+      function xInvert(px, domain) {
+        const [d0, d1] = domain;
+        const ratio = (px - MARGIN.left) / PLOT_W;
+        return d0 + ratio * (d1 - d0);
+      }
+
+      // 计算水平散点轨的防重叠 Y 偏移
+      function layoutStripPoints(items, domain) {
+        const r = 6.5;
+        const placed = [];
+        items.forEach(item => {
+          const x = xScale(item.tVal, domain);
+          let row = 0;
+          while (row < 6) {
+            const conflict = placed.some(p => p.row === row && Math.abs(p.x - x) < r * 2.25);
+            if (!conflict) break;
+            row++;
+          }
+          const y = STRIP_BASE_Y + row * 15;
+          placed.push({ item, x, y, row });
+        });
+        return placed;
+      }
+
+      // ============================================================
+      // 4. SVG 辅助构建器
+      // ============================================================
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      // 生成“合理”刻度
+      function getTicks(d0, d1) {
+        const span = d1 - d0;
+        const target = 8;
+        const raw = span / target;
+        const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+        const norm = raw / mag;
+        let nice;
+        if (norm < 1.5) nice = 1 * mag;
+        else if (norm < 3.5) nice = 2 * mag;
+        else if (norm < 7.5) nice = 5 * mag;
+        else nice = 10 * mag;
+        const start = Math.ceil(d0 / nice) * nice;
+        const ticks = [];
+        for (let t = start; t <= d1 + nice * 0.001; t += nice) {
+          ticks.push(Number(t.toFixed(4)));
+        }
+        return ticks;
+      }
+
+      // ============================================================
+      // 5. 核心渲染函数
+      // ============================================================
+      function renderAll() {
+        // 检查对数变换合法性
+        if (state.useLog) {
+          const hasNonPos = state.points.some(p => !p.removed && p.value <= 0);
+          if (hasNonPos) {
+            state.useLog = false;
+            toggleLog.checked = false;
+            logErrorCallout.classList.add('visible');
+          } else {
+            logErrorCallout.classList.remove('visible');
+          }
+        } else {
+          logErrorCallout.classList.remove('visible');
+        }
+
+        const stats = computeStats();
+        if (!stats) return;
+
+        // 拖动时保持数轴稳定，仅在超出边界时平滑扩展
+        if (!state.draggingId) {
+          state.scaleDomain = computeDomain(stats);
+        } else {
+          const [d0, d1] = state.scaleDomain;
+          if (stats.maxVal > d1 - (d1 - d0) * 0.03) {
+            state.scaleDomain = [d0, Math.min(state.useLog ? 3.5 : 400, stats.maxVal + (d1 - d0) * 0.15)];
+          }
+          if (stats.minVal < d0 + (d1 - d0) * 0.03) {
+            state.scaleDomain = [stats.minVal - (d1 - d0) * 0.1, d1];
+          }
+        }
+
+        renderCallouts();
+        renderSVG(stats);
+        renderStatsPanel(stats);
+        renderOutlierPanel(stats);
+        renderStepper();
+      }
+
+      function renderCallouts() {
+        const scene = SCENES[state.sceneId];
+        if (scene && scene.note) {
+          sceneCallout.innerHTML = scene.note;
+          sceneCallout.classList.add('visible');
+        } else {
+          sceneCallout.classList.remove('visible');
+        }
+
+        if (state.whiskerMode === 'minmax') {
+          minmaxCallout.classList.add('visible');
+        } else {
+          minmaxCallout.classList.remove('visible');
+        }
+
+        if (state.sceneId === 'skewed' && !state.useLog) {
+          logToggleWrap.classList.add('highlight-log');
+        } else {
+          logToggleWrap.classList.remove('highlight-log');
+        }
+      }
+
+      function renderSVG(stats) {
+        const domain = state.scaleDomain;
+        svg.innerHTML = '';
+
+        // 标题元信息
+        canvasMeta.textContent = `当前样本量 n = ${stats.n}` +
+          (state.useLog ? '  |  尺度：log₁₀(x)' : (state.unit ? `  |  单位：${state.unit}` : ''));
+
+        const step = state.step;
+
+        // ---------- 1. 背景围栏判定区带（步骤 >= 3 且开启“隐形围栏”） ----------
+        const clampX = v => Math.max(MARGIN.left, Math.min(MARGIN.left + PLOT_W, xScale(v, domain)));
+        if (step >= 3 && state.showFences && state.whiskerMode === 'tukey') {
+          const zoneTop = MARGIN.top;
+          const zoneH = AXIS_Y - MARGIN.top;
+
+          const xOL = clampX(stats.outerLow);
+          const xIL = clampX(stats.innerLow);
+          const xIH = clampX(stats.innerHigh);
+          const xOH = clampX(stats.outerHigh);
+
+          // 左极端区
+          if (xOL > MARGIN.left) {
+            el('rect', { x: MARGIN.left, y: zoneTop, width: xOL - MARGIN.left, height: zoneH, fill: '#B03060', 'fill-opacity': '0.07' }, svg);
+          }
+          // 左温和区
+          if (xIL > xOL) {
+            el('rect', { x: xOL, y: zoneTop, width: xIL - xOL, height: zoneH, fill: '#D55E00', 'fill-opacity': '0.06' }, svg);
+          }
+          // 正常区
+          if (xIH > xIL) {
+            el('rect', { x: xIL, y: zoneTop, width: xIH - xIL, height: zoneH, fill: '#009E73', 'fill-opacity': '0.05' }, svg);
+          }
+          // 右温和区
+          if (xOH > xIH) {
+            el('rect', { x: xIH, y: zoneTop, width: xOH - xIH, height: zoneH, fill: '#D55E00', 'fill-opacity': '0.06' }, svg);
+          }
+          // 右极端区
+          if (MARGIN.left + PLOT_W > xOH) {
+            el('rect', { x: xOH, y: zoneTop, width: MARGIN.left + PLOT_W - xOH, height: zoneH, fill: '#B03060', 'fill-opacity': '0.07' }, svg);
+          }
+
+          // 区带顶部小标签
+          const addZoneLabel = (x1, x2, text, color) => {
+            if (x2 - x1 < 58) return;
+            const t = el('text', {
+              x: (x1 + x2) / 2, y: zoneTop + 17,
+              'text-anchor': 'middle', 'font-size': '11.5',
+              'font-weight': '600', fill: color
+            }, svg);
+            t.textContent = text;
+          };
+          addZoneLabel(MARGIN.left, xOL, '极端离群区', '#B03060');
+          addZoneLabel(xOL, xIL, '温和离群区', '#D55E00');
+          addZoneLabel(xIL, xIH, '正常判定范围（内围栏内）', '#007A59');
+          addZoneLabel(xIH, xOH, '温和离群区', '#D55E00');
+          addZoneLabel(xOH, MARGIN.left + PLOT_W, '极端离群区', '#B03060');
+        }
+
+        // ---------- 2. 垂直细网格线与数轴 ----------
+        const ticks = getTicks(domain[0], domain[1]);
+        ticks.forEach(tk => {
+          const tx = xScale(tk, domain);
+          if (tx < MARGIN.left - 1 || tx > MARGIN.left + PLOT_W + 1) return;
+          el('line', {
+            x1: tx, y1: MARGIN.top, x2: tx, y2: AXIS_Y,
+            stroke: '#E5E7EB', 'stroke-width': '1'
+          }, svg);
+          el('line', {
+            x1: tx, y1: AXIS_Y, x2: tx, y2: AXIS_Y + 6,
+            stroke: '#666666', 'stroke-width': '1.2'
+          }, svg);
+          const lbl = el('text', {
+            x: tx, y: AXIS_Y + 22,
+            'text-anchor': 'middle', 'font-size': '12.5', fill: '#444444'
+          }, svg);
+          lbl.textContent = formatNum(tk, state.useLog ? 2 : undefined);
+        });
+
+        // 数轴主线
+        el('line', {
+          x1: MARGIN.left, y1: AXIS_Y, x2: MARGIN.left + PLOT_W, y2: AXIS_Y,
+          stroke: '#222222', 'stroke-width': '1.5'
+        }, svg);
+
+        // 左侧轨道名称
+        const track1 = el('text', { x: 16, y: BOX_CY + 4, 'font-size': '13', 'font-weight': '700', fill: '#222222' }, svg);
+        track1.textContent = '箱式图';
+        const track2 = el('text', { x: 16, y: STRIP_BASE_Y + 6, 'font-size': '13', 'font-weight': '700', fill: '#222222' }, svg);
+        track2.textContent = '原始点';
+
+        // ---------- 3. 隐形围栏竖线（步骤 >= 3） ----------
+        if (step >= 3 && state.showFences && state.whiskerMode === 'tukey') {
+          const drawFenceLine = (val, color, dash, labelText) => {
+            if (val < domain[0] || val > domain[1]) return;
+            const fx = xScale(val, domain);
+            el('line', {
+              x1: fx, y1: MARGIN.top + 24, x2: fx, y2: AXIS_Y,
+              stroke: color, 'stroke-width': '1.6', 'stroke-dasharray': dash
+            }, svg);
+            const t = el('text', {
+              x: fx, y: MARGIN.top + 38,
+              'text-anchor': 'middle', 'font-size': '11.5',
+              'font-weight': '700', fill: color
+            }, svg);
+            t.textContent = `${labelText}=${formatDisp(val)}`;
+          };
+          drawFenceLine(stats.outerLow, '#B03060', '7,4,2,4', '外下');
+          drawFenceLine(stats.innerLow, '#D55E00', '5,4', '内下');
+          drawFenceLine(stats.innerHigh, '#D55E00', '5,4', '内上');
+          drawFenceLine(stats.outerHigh, '#B03060', '7,4,2,4', '外上');
+        }
+
+        // ---------- 4. 叠加拉依达准则（3σ 法） ----------
+        if (state.showSigma) {
+          const sLow = clampX(stats.sigmaLow);
+          const sHigh = clampX(stats.sigmaHigh);
+          const sMean = clampX(stats.mean);
+          const sy = 96;
+
+          el('line', { x1: sLow, y1: sy, x2: sHigh, y2: sy, stroke: '#1E293B', 'stroke-width': '1.8', 'stroke-dasharray': '4,3' }, svg);
+          el('line', { x1: sLow, y1: sy - 7, x2: sLow, y2: sy + 7, stroke: '#1E293B', 'stroke-width': '2' }, svg);
+          el('line', { x1: sHigh, y1: sy - 7, x2: sHigh, y2: sy + 7, stroke: '#1E293B', 'stroke-width': '2' }, svg);
+          el('circle', { cx: sMean, cy: sy, r: 4, fill: '#1E293B' }, svg);
+
+          const st = el('text', {
+            x: (sLow + sHigh) / 2, y: sy - 10,
+            'text-anchor': 'middle', 'font-size': '12', 'font-weight': '700', fill: '#1E293B'
+          }, svg);
+          st.textContent = `拉依达 3σ 区间：[${formatDisp(stats.sigmaLow)}, ${formatDisp(stats.sigmaHigh)}]（x̄=${formatDisp(stats.mean)}, s=${formatDisp(stats.sd)}）`;
+        }
+
+        // ---------- 5. 须（步骤 >= 4） ----------
+        const xQ1 = xScale(stats.q1, domain);
+        const xQ2 = xScale(stats.q2, domain);
+        const xQ3 = xScale(stats.q3, domain);
+        const xWL = xScale(stats.whiskerLow, domain);
+        const xWH = xScale(stats.whiskerHigh, domain);
+
+        if (step >= 4) {
+          // 须主线
+          el('line', { x1: xWL, y1: BOX_CY, x2: xQ1, y2: BOX_CY, stroke: '#0072B2', 'stroke-width': '2.2' }, svg);
+          el('line', { x1: xQ3, y1: BOX_CY, x2: xWH, y2: BOX_CY, stroke: '#0072B2', 'stroke-width': '2.2' }, svg);
+          // 端帽
+          el('line', { x1: xWL, y1: BOX_CY - 16, x2: xWL, y2: BOX_CY + 16, stroke: '#0072B2', 'stroke-width': '2.5' }, svg);
+          el('line', { x1: xWH, y1: BOX_CY - 16, x2: xWH, y2: BOX_CY + 16, stroke: '#0072B2', 'stroke-width': '2.5' }, svg);
+
+          // 极细垂直引导线连向散点轨
+          el('line', { x1: xWL, y1: BOX_CY + 16, x2: xWL, y2: STRIP_BASE_Y - 12, stroke: '#0072B2', 'stroke-width': '1', 'stroke-dasharray': '3,3', opacity: '0.55' }, svg);
+          el('line', { x1: xWH, y1: BOX_CY + 16, x2: xWH, y2: STRIP_BASE_Y - 12, stroke: '#0072B2', 'stroke-width': '1', 'stroke-dasharray': '3,3', opacity: '0.55' }, svg);
+
+          // 须值标注
+          const wLowLbl = el('text', { x: xWL, y: BOX_CY - 22, 'text-anchor': 'middle', 'font-size': '11.5', 'font-weight': '700', fill: '#0072B2' }, svg);
+          wLowLbl.textContent = `下须 ${formatDisp(stats.whiskerLow)}`;
+
+          const wHighLbl = el('text', { x: xWH, y: BOX_CY - 22, 'text-anchor': 'middle', 'font-size': '11.5', 'font-weight': '700', fill: '#0072B2' }, svg);
+          wHighLbl.textContent = state.whiskerMode === 'tukey'
+            ? `上须 ${formatDisp(stats.whiskerHigh)}（非围栏 ${formatDisp(stats.innerHigh)}）`
+            : `上须 ${formatDisp(stats.whiskerHigh)}`;
+        }
+
+        // ---------- 6. 箱体与 IQR 标注（步骤 >= 2） ----------
+        if (step >= 2) {
+          el('rect', {
+            x: xQ1, y: BOX_CY - BOX_H / 2,
+            width: Math.max(2, xQ3 - xQ1), height: BOX_H,
+            fill: '#0072B2', 'fill-opacity': '0.12',
+            stroke: '#0072B2', 'stroke-width': '2.4', rx: '2'
+          }, svg);
+
+          // 中位数加粗线
+          el('line', {
+            x1: xQ2, y1: BOX_CY - BOX_H / 2,
+            x2: xQ2, y2: BOX_CY + BOX_H / 2,
+            stroke: '#005180', 'stroke-width': '4'
+          }, svg);
+
+          // Q1, Q2, Q3 标签
+          const qTopY = BOX_CY + BOX_H / 2 + 18;
+          const q1T = el('text', { x: xQ1, y: qTopY, 'text-anchor': 'middle', 'font-size': '12', 'font-weight': '700', fill: '#0072B2' }, svg);
+          q1T.textContent = `Q₁=${formatDisp(stats.q1)}`;
+
+          const q2T = el('text', { x: xQ2, y: BOX_CY - BOX_H / 2 - 10, 'text-anchor': 'middle', 'font-size': '12.5', 'font-weight': '700', fill: '#005180' }, svg);
+          q2T.textContent = `中位数 ${formatDisp(stats.q2)}`;
+
+          const q3T = el('text', { x: xQ3, y: qTopY, 'text-anchor': 'middle', 'font-size': '12', 'font-weight': '700', fill: '#0072B2' }, svg);
+          q3T.textContent = `Q₃=${formatDisp(stats.q3)}`;
+
+          // IQR 双向括号
+          const by = BOX_CY + BOX_H / 2 + 34;
+          el('line', { x1: xQ1, y1: by, x2: xQ3, y2: by, stroke: '#222222', 'stroke-width': '1.4' }, svg);
+          el('line', { x1: xQ1, y1: by - 4, x2: xQ1, y2: by + 4, stroke: '#222222', 'stroke-width': '1.4' }, svg);
+          el('line', { x1: xQ3, y1: by - 4, x2: xQ3, y2: by + 4, stroke: '#222222', 'stroke-width': '1.4' }, svg);
+          const iqrT = el('text', { x: (xQ1 + xQ3) / 2, y: by + 15, 'text-anchor': 'middle', 'font-size': '11.5', 'font-weight': '700', fill: '#222222' }, svg);
+          iqrT.textContent = `IQR = ${formatDisp(stats.iqr)}`;
+        }
+
+        // ---------- 7. 箱式图轨道上的离群标记（步骤 >= 5） ----------
+        if (step >= 5 && state.whiskerMode === 'tukey') {
+          const allOut = [...stats.mildOutliers, ...stats.extremeOutliers];
+          allOut.forEach(d => {
+            const ox = xScale(d.tVal, domain);
+            // 引导线连向散点轨
+            el('line', { x1: ox, y1: BOX_CY + 10, x2: ox, y2: STRIP_BASE_Y - 12, stroke: d.status === 'extreme' ? '#B03060' : '#D55E00', 'stroke-width': '1', 'stroke-dasharray': '2,3', opacity: '0.55' }, svg);
+
+            const g = el('g', { style: 'cursor: pointer;' }, svg);
+            if (state.styleMode === 'spss') {
+              if (d.status === 'mild') {
+                el('circle', { cx: ox, cy: BOX_CY, r: 6.5, fill: '#FFFFFF', stroke: '#D55E00', 'stroke-width': '2.4' }, g);
+              } else {
+                // SPSS 星号 ＊
+                const star = el('text', { x: ox, y: BOX_CY + 8, 'text-anchor': 'middle', 'font-size': '24', 'font-weight': '700', fill: '#B03060' }, g);
+                star.textContent = '*';
+              }
+              const idTag = el('text', { x: ox, y: BOX_CY - 12, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '600', fill: d.status === 'extreme' ? '#B03060' : '#D55E00' }, g);
+              idTag.textContent = `#${d.id} (${formatNum(d.value)})`;
+            } else {
+              // R / ggplot2 风格：统一实心圆点
+              el('circle', { cx: ox, cy: BOX_CY, r: 6.5, fill: '#222222' }, g);
+              const valTag = el('text', { x: ox, y: BOX_CY - 12, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '600', fill: '#222222' }, g);
+              valTag.textContent = formatNum(d.value);
+            }
+            g.addEventListener('click', () => selectOutlier(d.id));
+            g.addEventListener('mouseenter', e => showTooltip(e, d, stats));
+            g.addEventListener('mouseleave', hideTooltip);
+          });
+        }
+
+        // ---------- 8. 下半部分：原始数据散点轨（支持鼠标/触摸拖拽） ----------
+        const placed = layoutStripPoints(stats.items, domain);
+        placed.forEach(({ item, x, y }) => {
+          const isSelected = state.selectedPointId === item.id;
+          let color = '#009E73';
+          if (step >= 5 && state.whiskerMode === 'tukey') {
+            if (item.status === 'mild') color = '#D55E00';
+            if (item.status === 'extreme') color = '#B03060';
+          } else if (state.whiskerMode === 'minmax') {
+            color = '#009E73';
+          }
+
+          const g = el('g', { class: 'data-point-group', 'data-id': item.id }, svg);
+          // 命中光环
+          el('circle', { class: 'point-hit-ring', cx: x, cy: y, r: 12, fill: color, opacity: isSelected ? '0.28' : '0' }, g);
+          // 实心数据点
+          el('circle', {
+            cx: x, cy: y, r: 6.5,
+            fill: color,
+            stroke: isSelected ? '#222222' : (item.kept ? '#0072B2' : '#FFFFFF'),
+            'stroke-width': isSelected ? '2.5' : (item.kept ? '2.2' : '1.6')
+          }, g);
+
+          // 鼠标与触摸拖拽事件
+          g.addEventListener('pointerdown', e => startDrag(e, item, domain));
+          g.addEventListener('mouseenter', e => {
+            if (!state.draggingId) showTooltip(e, item, stats);
+          });
+          g.addEventListener('mouseleave', () => {
+            if (!state.draggingId) hideTooltip();
+          });
+          g.addEventListener('click', () => {
+            if (item.status === 'mild' || item.status === 'extreme') {
+              selectOutlier(item.id);
+            }
+          });
+        });
+      }
+
+      // ============================================================
+      // 6. 拖拽与悬浮提示
+      // ============================================================
+      function startDrag(e, item, domain) {
+        e.preventDefault();
+        state.draggingId = item.id;
+        svg.setPointerCapture && svg.setPointerCapture(e.pointerId);
+
+        const onMove = ev => {
+          const rect = svg.getBoundingClientRect();
+          const scaleX = VIEW_W / rect.width;
+          const svgX = (ev.clientX - rect.left) * scaleX;
+          let tVal = xInvert(svgX, state.scaleDomain);
+          let rawVal = inverseTransformVal(tVal);
+          if (state.useLog && rawVal < 1) rawVal = 1;
+          rawVal = Math.round(rawVal * 10) / 10;
+
+          const target = state.points.find(p => p.id === item.id);
+          if (target) {
+            target.value = rawVal;
+            renderAll();
+            const updatedStats = computeStats();
+            const updatedItem = updatedStats.items.find(d => d.id === item.id);
+            if (updatedItem) showTooltip(ev, updatedItem, updatedStats);
+          }
+        };
+
+        const onUp = () => {
+          state.draggingId = null;
+          hideTooltip();
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          renderAll();
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      }
+
+      function showTooltip(e, d, stats) {
+        let statusText = '正常值';
+        let detail = `在内围栏 [${formatDisp(stats.innerLow)}, ${formatDisp(stats.innerHigh)}] 内`;
+        if (d.tukeyStatus === 'mild') {
+          statusText = '温和离群值';
+          const diff = d.tVal > stats.innerHigh ? d.tVal - stats.innerHigh : stats.innerLow - d.tVal;
+          detail = `超出内围栏 ${formatDisp(diff)}（仍在 3×IQR 内）`;
+        } else if (d.tukeyStatus === 'extreme') {
+          statusText = '极端离群值';
+          const diff = d.tVal > stats.outerHigh ? d.tVal - stats.outerHigh : stats.outerLow - d.tVal;
+          detail = `超出外围栏 ${formatDisp(diff)}（> 3×IQR）`;
+        }
+        const unitStr = state.unit ? ` ${state.unit}` : '';
+        tooltip.innerHTML =
+          `<div><strong>#${d.id}</strong> 原始值：<strong>${formatNum(d.value)}${unitStr}</strong></div>` +
+          `<div>状态：${statusText}${d.kept ? '（已核实保留）' : ''}</div>` +
+          `<div style="opacity:0.88;">${detail}</div>`;
+        tooltip.style.display = 'block';
+        const tx = Math.min(window.innerWidth - 260, e.clientX + 14);
+        const ty = Math.max(12, e.clientY - 12);
+        tooltip.style.left = tx + 'px';
+        tooltip.style.top = ty + 'px';
+      }
+
+      function hideTooltip() {
+        tooltip.style.display = 'none';
+      }
+
+      // ============================================================
+      // 7. 统计汇总表渲染
+      // ============================================================
+      function renderStatsPanel(stats) {
+        const cards = document.getElementById('statsCards');
+        cards.innerHTML = `
+          <div class="stat-box"><div class="k">样本量 n</div><div class="v">${stats.n}</div></div>
+          <div class="stat-box"><div class="k">Q₁ / Q₃</div><div class="v blue">${formatDisp(stats.q1)} / ${formatDisp(stats.q3)}</div></div>
+          <div class="stat-box"><div class="k">中位数 / IQR</div><div class="v blue">${formatDisp(stats.q2)} / ${formatDisp(stats.iqr)}</div></div>
+          <div class="stat-box"><div class="k">温和 / 极端离群</div><div class="v"><span style="color:var(--orange)">${stats.mildOutliers.length}</span> / <span style="color:var(--magenta)">${stats.extremeOutliers.length}</span></div></div>
+        `;
+
+        const mildText = stats.mildOutliers.length
+          ? stats.mildOutliers.map(d => `#${d.id}(${formatNum(d.value)})`).join('、')
+          : '无';
+        const extText = stats.extremeOutliers.length
+          ? stats.extremeOutliers.map(d => `#${d.id}(${formatNum(d.value)})`).join('、')
+          : '无';
+
+        let rows = `
+          <tr><td>内围栏（1.5×IQR）</td><td><strong>[${formatDisp(stats.innerLow)}, ${formatDisp(stats.innerHigh)}]</strong></td><td>Q₁−1.5IQR 至 Q₃+1.5IQR</td></tr>
+          <tr><td>外围栏（3×IQR）</td><td><strong>[${formatDisp(stats.outerLow)}, ${formatDisp(stats.outerHigh)}]</strong></td><td>Q₁−3IQR 至 Q₃+3IQR</td></tr>
+          <tr><td>实际下须 / 上须</td><td><strong>${formatDisp(stats.whiskerLow)} / ${formatDisp(stats.whiskerHigh)}</strong></td><td>${state.whiskerMode === 'tukey' ? '内围栏内的最远真实值' : '全距最小 / 最大值'}</td></tr>
+          <tr><td>温和离群值</td><td style="color:var(--orange); font-weight:600;">${mildText}</td><td>介于 1.5×IQR 与 3×IQR 之间</td></tr>
+          <tr><td>极端离群值</td><td style="color:var(--magenta); font-weight:600;">${extText}</td><td>超出 3×IQR 外围栏</td></tr>
+        `;
+
+        if (state.showSigma) {
+          const sOutText = stats.sigmaOutliers.length
+            ? stats.sigmaOutliers.map(d => `#${d.id}(${formatNum(d.value)})`).join('、')
+            : '无';
+          rows += `
+            <tr style="background: rgba(30,41,59,0.04);">
+              <td><strong>拉依达 3σ 准则</strong></td>
+              <td><strong>[${formatDisp(stats.sigmaLow)}, ${formatDisp(stats.sigmaHigh)}]</strong></td>
+              <td>x̄=${formatDisp(stats.mean)}，s=${formatDisp(stats.sd)}；检出：${sOutText}</td>
+            </tr>
+          `;
+        }
+
+        document.getElementById('statsTableBody').innerHTML = rows;
+      }
+
+      // ============================================================
+      // 8. 离群值处置与 Audit Trail 日志
+      // ============================================================
+      function selectOutlier(id) {
+        state.selectedPointId = id;
+        renderAll();
+      }
+
+      function renderOutlierPanel(stats) {
+        const chipsWrap = document.getElementById('outlierChips');
+        const allOut = [...stats.mildOutliers, ...stats.extremeOutliers];
+
+        if (allOut.length === 0) {
+          chipsWrap.innerHTML = '<span style="font-size:12.5px; color:var(--green); font-weight:600;">当前 Tukey 规则下未检出离群值。</span>';
+        } else {
+          chipsWrap.innerHTML = allOut.map(d => {
+            const cls = `${d.status} ${state.selectedPointId === d.id ? 'selected' : ''}`;
+            const tag = d.status === 'extreme' ? '极端' : '温和';
+            return `<button class="outlier-chip ${cls}" data-id="${d.id}">#${d.id}：${formatNum(d.value)} (${tag})${d.kept ? ' ✓' : ''}</button>`;
+          }).join('');
+          chipsWrap.querySelectorAll('.outlier-chip').forEach(btn => {
+            btn.addEventListener('click', () => selectOutlier(Number(btn.dataset.id)));
+          });
+        }
+
+        const titleEl = document.getElementById('decisionTitle');
+        const bodyEl = document.getElementById('decisionBody');
+        const sel = state.points.find(p => p.id === state.selectedPointId && !p.removed);
+
+        if (!sel) {
+          titleEl.textContent = '当前暂无选中离群点';
+          bodyEl.innerHTML = '请点击上方标签或画布中的离群点，模拟“修正 / 保留 / 剔除并记录理由”的数据清理流程。';
+        } else {
+          const suggested = (SCENES[state.sceneId].suggestedFix && SCENES[state.sceneId].suggestedFix[sel.value]) || '';
+          titleEl.textContent = `正在处置：#${sel.id}（原值 ${formatNum(sel.value)}${state.unit ? ' ' + state.unit : ''}）`;
+          bodyEl.innerHTML = `
+            <input type="text" class="decision-reason" id="decisionReasonInput" placeholder="输入核查理由（可选，例如：回查病历确认为录入多写或真实值）" />
+            <div class="decision-actions">
+              <input type="number" id="fixValueInput" class="inline-input" step="any" placeholder="新值" value="${suggested}" />
+              <button class="btn btn-sm btn-primary" id="btnActionFix">修正数值</button>
+              <button class="btn btn-sm" id="btnActionKeep">保留（确认真实值）</button>
+              <button class="btn btn-sm btn-danger" id="btnActionRemove">剔除（无效记录）</button>
+            </div>
+          `;
+
+          document.getElementById('btnActionFix').addEventListener('click', () => {
+            const nv = parseFloat(document.getElementById('fixValueInput').value);
+            if (!isFinite(nv)) return;
+            const old = sel.value;
+            const reason = document.getElementById('decisionReasonInput').value.trim() || `核对原件后由 ${old} 修正为 ${nv}`;
+            sel.value = nv;
+            addLog(`#${sel.id}`, formatNum(old), '修正', reason);
+            state.selectedPointId = null;
+            renderAll();
+          });
+
+          document.getElementById('btnActionKeep').addEventListener('click', () => {
+            const reason = document.getElementById('decisionReasonInput').value.trim() || '回查原始记录确认为真实个体值，予以保留';
+            sel.kept = true;
+            addLog(`#${sel.id}`, formatNum(sel.value), '保留', reason);
+            state.selectedPointId = null;
+            renderAll();
+          });
+
+          document.getElementById('btnActionRemove').addEventListener('click', () => {
+            const reason = document.getElementById('decisionReasonInput').value.trim() || '确认属无效/不符合纳排标准数据，予以剔除';
+            sel.removed = true;
+            addLog(`#${sel.id}`, formatNum(sel.value), '剔除', reason);
+            state.selectedPointId = null;
+            renderAll();
+          });
+        }
+
+        // 渲染日志表
+        document.getElementById('logCount').textContent = state.logs.length;
+        const tbody = document.getElementById('logTableBody');
+        if (state.logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color: var(--muted); text-align: center; padding: 14px;">暂无处置记录</td></tr>';
+        } else {
+          tbody.innerHTML = state.logs.map(l => {
+            const bClass = l.action === '修正' ? 'badge-mild' : l.action === '保留' ? 'badge-kept' : 'badge-extreme';
+            return `<tr>
+              <td>${l.id}</td>
+              <td>${l.orig}</td>
+              <td><span class="badge ${bClass}">${l.action}</span></td>
+              <td>${l.reason}</td>
+              <td style="white-space:nowrap; color:var(--muted);">${l.time}</td>
+            </tr>`;
+          }).join('');
+        }
+      }
+
+      function addLog(id, orig, action, reason) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        state.logs.unshift({ id, orig, action, reason, time: ts });
+      }
+
+      // ============================================================
+      // 9. 分步播放控制
+      // ============================================================
+      function renderStepper() {
+        stepCaption.innerHTML = STEP_TEXTS[state.step] || '';
+        document.querySelectorAll('#stepPills .step-pill').forEach(pill => {
+          const s = Number(pill.dataset.step);
+          pill.classList.toggle('active', s === state.step);
+          pill.classList.toggle('done', s < state.step);
+        });
+        document.getElementById('btnPlayPause').textContent = state.isPlaying ? '暂停' : '自动播放';
+      }
+
+      function stopAutoPlay() {
+        state.isPlaying = false;
+        if (state.playTimer) {
+          clearInterval(state.playTimer);
+          state.playTimer = null;
+        }
+        renderStepper();
+      }
+
+      function toggleAutoPlay() {
+        if (state.isPlaying) {
+          stopAutoPlay();
+        } else {
+          state.isPlaying = true;
+          if (state.step >= 5) state.step = 1;
+          renderAll();
+          state.playTimer = setInterval(() => {
+            if (state.step < 5) {
+              state.step += 1;
+              renderAll();
+            } else {
+              stopAutoPlay();
+            }
+          }, 1900);
+        }
+      }
+
+      // ============================================================
+      // 10. 场景加载与事件绑定
+      // ============================================================
+      function loadScene(sceneId, clearLogs = true) {
+        const scene = SCENES[sceneId];
+        if (!scene) return;
+        stopAutoPlay();
+        state.sceneId = sceneId;
+        state.unit = scene.unit;
+        state.points = scene.values.map((v, i) => ({
+          id: i + 1,
+          value: v,
+          kept: false,
+          removed: false
+        }));
+        state.nextId = scene.values.length + 1;
+        state.selectedPointId = null;
+        state.useLog = false;
+        toggleLog.checked = false;
+        if (clearLogs) state.logs = [];
+        state.step = 5;
+
+        document.querySelectorAll('#sceneTabs .tab-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.scene === sceneId);
+        });
+
+        renderAll();
+      }
+
+      document.querySelectorAll('#sceneTabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => loadScene(btn.dataset.scene, true));
+      });
+
+      toggleFences.addEventListener('change', e => { state.showFences = e.target.checked; renderAll(); });
+      toggleSigma.addEventListener('change', e => { state.showSigma = e.target.checked; renderAll(); });
+      toggleLog.addEventListener('change', e => { state.useLog = e.target.checked; renderAll(); });
+
+      document.querySelectorAll('#whiskerModeSeg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#whiskerModeSeg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.whiskerMode = btn.dataset.mode;
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('#styleModeSeg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#styleModeSeg button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.styleMode = btn.dataset.style;
+          renderAll();
+        });
+      });
+
+      document.getElementById('btnPrevStep').addEventListener('click', () => {
+        stopAutoPlay();
+        state.step = Math.max(1, state.step - 1);
+        renderAll();
+      });
+
+      document.getElementById('btnNextStep').addEventListener('click', () => {
+        stopAutoPlay();
+        state.step = Math.min(5, state.step + 1);
+        renderAll();
+      });
+
+      document.getElementById('btnShowAll').addEventListener('click', () => {
+        stopAutoPlay();
+        state.step = 5;
+        renderAll();
+      });
+
+      document.getElementById('btnPlayPause').addEventListener('click', toggleAutoPlay);
+
+      document.querySelectorAll('#stepPills .step-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          stopAutoPlay();
+          state.step = Number(pill.dataset.step);
+          renderAll();
+        });
+      });
+
+      document.getElementById('btnResetScene').addEventListener('click', () => loadScene(state.sceneId, false));
+      document.getElementById('btnClearLogReset').addEventListener('click', () => loadScene(state.sceneId, true));
+
+      document.getElementById('btnAddValue').addEventListener('click', () => {
+        const input = document.getElementById('addValueInput');
+        const val = parseFloat(input.value);
+        if (!isFinite(val)) return;
+        state.points.push({ id: state.nextId++, value: val, kept: false, removed: false });
+        input.value = '';
+        renderAll();
+      });
+
+      document.getElementById('addValueInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') document.getElementById('btnAddValue').click();
+      });
+
+      // 自定义数据抽屉
+      const customDrawer = document.getElementById('customDrawer');
+      const customTextarea = document.getElementById('customTextarea');
+      const customError = document.getElementById('customError');
+
+      document.getElementById('btnOpenCustom').addEventListener('click', () => {
+        customTextarea.value = state.points.filter(p => !p.removed).map(p => p.value).join(', ');
+        customError.style.display = 'none';
+        customDrawer.classList.add('open');
+      });
+
+      document.getElementById('btnCancelCustom').addEventListener('click', () => customDrawer.classList.remove('open'));
+      document.getElementById('btnApplyCustom').addEventListener('click', () => {
+        const tokens = customTextarea.value.split(/[\s,;，；]+/).filter(Boolean);
+        const nums = tokens.map(Number).filter(n => isFinite(n));
+        if (nums.length < 4) {
+          customError.textContent = '请至少输入 4 个有效数字。';
+          customError.style.display = 'block';
+          return;
+        }
+        state.points = nums.map((v, i) => ({ id: i + 1, value: v, kept: false, removed: false }));
+        state.nextId = nums.length + 1;
+        state.selectedPointId = null;
+        customDrawer.classList.remove('open');
+        renderAll();
+      });
+
+      // 初始化默认课堂示例
+      loadScene('classroom', true);
+    })();
+  </script>
+</body>
+</html>
